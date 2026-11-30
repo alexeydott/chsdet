@@ -53,6 +53,7 @@ type
       function isFinal(c: AnsiChar): Boolean;
       function isNonFinal(c: AnsiChar): Boolean;
       function GetConfidence: float; override;
+      function HasFixedCharset: Boolean; override;
 
   end;
 
@@ -150,6 +151,12 @@ end;
 function TnsHebrewProber.GetConfidence: float;
 begin
 	Result := 0.0;
+end;
+
+function TnsHebrewProber.HasFixedCharset: Boolean;
+begin
+  // Logical (windows-1255) or visual (ISO-8859-8), decided by the data.
+  Result := False;
 end;
 
 function TnsHebrewProber.GetState: eProbingState;
