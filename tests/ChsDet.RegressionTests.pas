@@ -47,9 +47,68 @@ type
     [Test] procedure AnsiNfoRejectsUnsupportedAndIncompleteEscapes;
     [Test] procedure SgrLengthBoundaryCannotManufactureAFrame;
     [Test] procedure MalformedSgrBetweenCrLfDoesNotPoisonNextFrame;
+    [Test] procedure DisabledHebrewDoesNotHideShortCyrillic;
+    [Test] procedure DisabledLogicalHebrewKeepsVisualHebrew;
+    [Test] procedure DisabledVisualHebrewKeepsLogicalHebrew;
   end;
 
 implementation
+
+procedure TChsRegressionTests.DisabledHebrewDoesNotHideShortCyrillic;
+const
+  // Code pages a caller excludes (Mac Cyrillic, OEM, Greek, Hebrew); issue #7.
+  Disabled: array [0..9] of Integer =
+    (10007, 437, 850, 852, 855, 858, 1253, 28597, 1255, 28598);
+var
+  Bytes: TBytes;
+  Detector: IChsEncodingDetector;
+  Actual: TChsDetectionResult;
+  CodePage: Integer;
+begin
+  // A short program whose only non-ASCII text is two Russian words in
+  // windows-1251: $D3 $CB $CE $C2 and $F3 $E4 $EE $F7 $E5 $EA.
+  Bytes := TEncoding.ASCII.GetBytes(
+    'program Demo;'#13#10#13#10'var'#13#10'  Count: Integer;'#13#10#13#10 +
+    'begin'#13#10'  Count := 0;'#13#10'  while Count < 10 do'#13#10'  begin'#13#10 +
+    '    Inc(Count);'#13#10'    Writeln(''');
+  Bytes := Append(Bytes, [$D3, $CB, $CE, $C2]);
+  Bytes := Append(Bytes, TEncoding.ASCII.GetBytes(' '' + IntToStr(Count) + '''));
+  Bytes := Append(Bytes, [$20, $F3, $E4, $EE, $F7, $E5, $EA]);
+  Bytes := Append(Bytes, TEncoding.ASCII.GetBytes(''');'#13#10'  end;'#13#10'end.'#13#10));
+  Assert.AreEqual<Integer>(181, Length(Bytes));
+
+  Detector := TChsEncodingDetector.New;
+  for CodePage in Disabled do
+    Detector.DisableCodePage(CodePage);
+  Detector.Feed(Bytes);
+  Actual := Detector.Finish;
+  // Every windows-1255 prober must leave the race, not only the first one.
+  Assert.AreEqual<Integer>(1251, Actual.CodePage, Actual.Name);
+end;
+
+procedure TChsRegressionTests.DisabledLogicalHebrewKeepsVisualHebrew;
+var
+  Detector: IChsEncodingDetector;
+  Actual: TChsDetectionResult;
+begin
+  Detector := TChsEncodingDetector.New;
+  Detector.DisableCodePage(1255);
+  Detector.Feed(TFile.ReadAllBytes(TPath.Combine(TChsCorpus.DataDir, 'iso-8859-8.txt')));
+  Actual := Detector.Finish;
+  Assert.AreEqual<Integer>(28598, Actual.CodePage, Actual.Name);
+end;
+
+procedure TChsRegressionTests.DisabledVisualHebrewKeepsLogicalHebrew;
+var
+  Detector: IChsEncodingDetector;
+  Actual: TChsDetectionResult;
+begin
+  Detector := TChsEncodingDetector.New;
+  Detector.DisableCodePage(28598);
+  Detector.Feed(TFile.ReadAllBytes(TPath.Combine(TChsCorpus.DataDir, 'windows-1255.txt')));
+  Actual := Detector.Finish;
+  Assert.AreEqual<Integer>(1255, Actual.CodePage, Actual.Name);
+end;
 
 procedure TChsRegressionTests.SgrLengthBoundaryCannotManufactureAFrame;
 const

@@ -36,7 +36,9 @@ type
       mBestGuess: integer;
       mActiveNum: integer;
       mProberStates: array of eProbingState;
+      mDisabledCharsets: set of eInternalCharsetID;
 
+      function IsCandidate(Index: Integer): Boolean;
 		public
       constructor Create; override;
       destructor Destroy; override;
@@ -112,6 +114,9 @@ begin
         continue;
 
       mProberStates[i] := mProbers[i].HandleData(aBuf, aLen);
+      if (mProberStates[i] = psFoundIt) and
+         (mProbers[i].GetDetectedCharset in mDisabledCharsets) then
+        mProberStates[i] := psNotMe;
 
       if mProberStates[i] = psFoundIt then
         begin
@@ -186,9 +191,10 @@ begin
         exit;
       end;
     else
+      mBestGuess := -1;
       for i := 0 to Pred(mNumOfProbers) do
         begin
-          if not mIsActive[i] then
+          if not IsCandidate(i) then
             continue;
 
           cf := mProbers[i].GetConfidence;
@@ -206,19 +212,32 @@ begin
   Result := bestConf;
 end;
 
+function TnsGroupProber.IsCandidate(Index: Integer): Boolean;
+begin
+  Result := mIsActive[Index] and
+    not (mProbers[Index].GetDetectedCharset in mDisabledCharsets);
+end;
+
 function TnsGroupProber.EnableCharset(Charset: eInternalCharsetID; NewValue: Boolean): Boolean;
 var
   i: integer;
 begin
+  if NewValue then
+    Exclude(mDisabledCharsets, Charset)
+  else
+    Include(mDisabledCharsets, Charset);
+  // Several probers can share a charset, and a data-named prober can report
+  // it only later: IsCandidate filters those when the best guess is chosen.
+  Result := false;
   for i := 0 to Pred(mNumOfProbers) do
-    if mProbers[i].GetDetectedCharset = Charset then
+    if (mProbers[i] <> nil) and mProbers[i].HasFixedCharset and
+       (mProbers[i].GetDetectedCharset = Charset) then
       begin
         Result := true;
         mProbers[i].Enabled := NewValue;
-        Reset;
-        exit;
       end;
-  Result := false;
+  if Result then
+    Reset;
 end;
 
 {$ifdef DEBUG_chardet}

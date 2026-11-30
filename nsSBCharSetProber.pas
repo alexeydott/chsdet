@@ -65,6 +65,7 @@ type
     	constructor Create(model: SequenceModel; reversed: Boolean = FALSE; nameProber: TCustomDetector = nil); reintroduce;
       destructor Destroy; override;
 		  function GetDetectedCharset: eInternalCharsetID; override;
+		  function HasFixedCharset: Boolean; override;
 		  function HandleData(aBuf: PAnsiChar;  aLen: integer): eProbingState; override;
 		  procedure Reset; override;
 
@@ -125,6 +126,11 @@ begin
       exit;
     end;
   Result := mNameProber.GetDetectedCharset;
+end;
+
+function TnsSingleByteCharSetProber.HasFixedCharset: Boolean;
+begin
+  Result := mNameProber = nil;
 end;
 
 (*#define NEGATIVE_APPROACH 1*)
