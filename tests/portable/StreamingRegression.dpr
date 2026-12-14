@@ -160,6 +160,34 @@ begin
   finally Detector.Free end;
 end;
 
+procedure HebrewPolicy;
+const
+  Names: array[0..1] of string = ('windows-1255.txt', 'iso-8859-8.txt');
+  IDs: array[0..1] of eInternalCharsetID = (WINDOWS_1255_CHARSET, ISO_8859_8_CHARSET);
+var G: TnsSBCSGroupProber; Data: RawByteString; I: Integer; Handled: Boolean;
+begin
+  G := TnsSBCSGroupProber.Create;
+  try
+    for I := 0 to High(Names) do
+    begin
+      G.Reset;
+      Data := LoadFixture(Names[I]);
+      G.HandleData(PAnsiChar(Data), Length(Data));
+      Check(G.GetDetectedCharset = IDs[I], Names[I]);
+      Handled := G.EnableCharset(IDs[I], False);
+      Check(G.GetDetectedCharset <> IDs[I], 'Cached disabled result: ' + Names[I]);
+      Check(Handled, 'Unhandled: ' + Names[I]);
+      Check(G.EnableCharset(IDs[I], True), 'Enable');
+      Check(G.GetDetectedCharset = IDs[I], 'Re-enable: ' + Names[I]);
+      Check(G.EnableCharset(IDs[I], False), 'Disable');
+      G.Reset;
+      G.HandleData(PAnsiChar(Data), Length(Data));
+      Check(G.GetDetectedCharset <> IDs[I], 'Reset: ' + Names[I]);
+      Check(G.EnableCharset(IDs[I], True), 'Restore');
+    end;
+  finally G.Free end;
+end;
+
 procedure Run(const Name: string; Test: TCheckProcedure);
 var Before: Integer;
 begin
@@ -175,6 +203,7 @@ end;
 
 begin
   if ParamCount <> 1 then begin Writeln('Usage: StreamingRegression CORPUS_DATA_DIR'); Halt(2) end;
+  Run('HebrewPolicy', HebrewPolicy);
   Run('SbcsWordBoundariesSurviveEverySplit', SbcsWordBoundariesSurviveEverySplit);
   Run('SbcsResetClearsPendingWordState', SbcsResetClearsPendingWordState);
   Run('Latin1SeparatorsSurviveEverySplit', Latin1SeparatorsSurviveEverySplit);

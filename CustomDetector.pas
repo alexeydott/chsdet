@@ -21,6 +21,8 @@ type
 		  function HandleData(aBuf: PAnsiChar;  aLen: integer): eProbingState; virtual;
 		  function GetState: eProbingState; virtual;
       function GetConfidence: float; virtual; abstract;
+      // False when GetDetectedCharset depends on the data seen so far.
+      function HasFixedCharset: Boolean; virtual;
 			procedure Reset; virtual;
 		  {$ifdef DEBUG_chardet}
   		procedure DumpStatus(Dump: string); virtual;
@@ -45,6 +47,11 @@ end;
 procedure TCustomDetector.SetEnabled(NewValue: Boolean);
 begin
   mEnabled := NewValue;
+end;
+
+function TCustomDetector.HasFixedCharset: Boolean;
+begin
+  Result := True;
 end;
 
 function TCustomDetector.GetState: eProbingState;
