@@ -69,9 +69,10 @@ The generated DBCS overlap fixtures are named `legacy-overlap-*.txt` in `corpus/
 ## Native Delphi Range/Overflow Gate
 
 `ChsDetTests.dpr` explicitly links `tests/ChsDet.Tests.pas` and
-`tests/ChsDet.TableTests.pas` plus the regression, prober and streaming fixtures;
-the similarly named test unit at repository root is
-not the runner's fixture. DUnitX must already be available in the Delphi paths.
+`tests/ChsDet.TableTests.pas` plus the regression, prober and streaming fixtures.
+Keep a single copy of `ChsDet.Tests.pas` in `tests/`. A copy at the repository
+root can shadow it when MSBuild runs from a different directory.
+DUnitX must already be available in the Delphi paths.
 
 From a RAD Studio command environment, run PowerShell:
 
@@ -120,22 +121,22 @@ This parses only the repository's literal table syntax, traverses the reachable
 state graph for every byte and checks frequency initializer counts. It does not
 compile or execute Delphi and cannot establish a runtime PASS.
 
-## October 2026 recognition regressions
+## Recognition regressions
 
-The runner also links three new fixtures with explicit registration:
+The runner explicitly registers three additional fixtures.
 
-- `ChsDet.RegressionTests.pas`: 33 public API / Unicode / mapping / false-positive scenarios.
+- `ChsDet.RegressionTests.pas` covers 38 scenarios including Unicode, code page exclusions and cached charset selection.
 - `ChsDet.ProberTests.pas`: 15 low-level model, state, confidence and memory-boundary scenarios, including malformed/incomplete MBCS tails, exact summary joins and 64-bit sequence counters.
 - `ChsDet.StreamingTests.pas`: 11 word/tag boundary, mixed ASCII/non-ASCII word, bounded-prefix memory and chunked corpus scenarios.
 
-The range matrix requires at least 33/15/11 tests in these fixtures, rejects empty
-execution and retains the original raw-table checks. The Japanese-context
+The range matrix requires at least 38, 15 and 11 tests in these fixtures,
+50 wrapper tests and 4 raw-table tests. The Japanese-context
 memory-boundary test uses Windows `VirtualAlloc` / `VirtualProtect` guard pages.
 It checks a meaningful postcondition after the protected single-byte read;
 an unexpected access violation is not swallowed.
 
-The current native Delphi 12 matrix executes 113 tests per configuration on
-Win32 and Win64 with all four R/Q combinations. All 113 pass with no ignored
+The current native Delphi 12 matrix executes 118 tests per configuration on
+Win32 and Win64 with all four R/Q combinations. All 118 pass with no ignored
 tests, failures or errors; recognition snapshots match across R/Q modes within
 each platform. These native results are separate from the historical Free Pascal
 evidence linked below.

@@ -48,6 +48,7 @@ type
     [Test] procedure SgrLengthBoundaryCannotManufactureAFrame;
     [Test] procedure MalformedSgrBetweenCrLfDoesNotPoisonNextFrame;
     [Test] procedure HebrewSelectionTracksPolicyWithoutLosingEvidence;
+    [Test] procedure NewInputInvalidatesCachedHebrewSelection;
     [Test] procedure DisabledHebrewDoesNotHideShortCyrillic;
     [Test] procedure DisabledLogicalHebrewKeepsVisualHebrew;
     [Test] procedure DisabledVisualHebrewKeepsLogicalHebrew;
@@ -91,6 +92,32 @@ begin
   end;
 end;
 
+procedure TChsRegressionTests.NewInputInvalidatesCachedHebrewSelection;
+var
+  G: TnsSBCSGroupProber;
+  Hebrew, Cyrillic: TBytes;
+  Initial, Actual, Recomputed: eInternalCharsetID;
+begin
+  Hebrew := Copy(TFile.ReadAllBytes(TPath.Combine(TChsCorpus.DataDir, 'windows-1255.txt')), 0, 128);
+  Cyrillic := TFile.ReadAllBytes(TPath.Combine(TChsCorpus.DataDir, 'windows-1251.txt'));
+  G := TnsSBCSGroupProber.Create;
+  try
+    G.HandleData(PAnsiChar(@Hebrew[0]), Length(Hebrew));
+    Initial := G.GetDetectedCharset;
+    Assert.AreEqual<Integer>(1255, KNOWN_CHARSETS[Initial].CodePage);
+    G.HandleData(PAnsiChar(@Cyrillic[0]), Length(Cyrillic));
+    // Mixed input has no single correct encoding. The first read must agree
+    // with a fresh ranking, even before GetConfidence refreshes the winner.
+    Actual := G.GetDetectedCharset;
+    G.GetConfidence;
+    Recomputed := G.GetDetectedCharset;
+    Assert.IsTrue(Recomputed <> Initial, 'The second block must change the winner');
+    Assert.AreEqual<Integer>(Ord(Recomputed), Ord(Actual));
+  finally
+    G.Free;
+  end;
+end;
+
 procedure TChsRegressionTests.DisabledHebrewDoesNotHideShortCyrillic;
 const
   // Code pages a caller excludes (Mac Cyrillic, OEM, Greek, Hebrew); issue #7.
@@ -100,7 +127,7 @@ var
   Bytes: TBytes;
   Detector: IChsEncodingDetector;
   Actual: TChsDetectionResult;
-  CodePage: Integer;
+  CodePage, Split: Integer;
 begin
   // A short program whose only non-ASCII text is two Russian words in
   // windows-1251: $D3 $CB $CE $C2 and $F3 $E4 $EE $F7 $E5 $EA.
@@ -117,10 +144,15 @@ begin
   Detector := TChsEncodingDetector.New;
   for CodePage in Disabled do
     Detector.DisableCodePage(CodePage);
-  Detector.Feed(Bytes);
-  Actual := Detector.Finish;
-  // Every windows-1255 prober must leave the race, not only the first one.
-  Assert.AreEqual<Integer>(1251, Actual.CodePage, Actual.Name);
+  for Split := 0 to Length(Bytes) do
+  begin
+    if Split > 0 then
+      Detector.Reset;
+    Detector.Feed(Bytes, 0, Split);
+    Detector.Feed(Bytes, Split, Length(Bytes) - Split);
+    Actual := Detector.Finish;
+    Assert.AreEqual<Integer>(1251, Actual.CodePage, 'split=' + IntToStr(Split) + ' ' + Actual.Name);
+  end;
 end;
 
 procedure TChsRegressionTests.DisabledLogicalHebrewKeepsVisualHebrew;

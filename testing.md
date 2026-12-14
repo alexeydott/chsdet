@@ -2,12 +2,17 @@
 
 This project now includes a DUnitX test runner in `ChsDetTests.dpr` and the main fixture in `tests/ChsDet.Tests.pas`.
 
-The current recognition and streaming regressions comprise 59 DUnitX methods in
+The current recognition and streaming regressions comprise 64 DUnitX methods in
 `tests/ChsDet.RegressionTests.pas`, `tests/ChsDet.ProberTests.pas`, and
 `tests/ChsDet.StreamingTests.pas`. These cover exact outputs, malformed tails,
 model scores, exact bounded summaries, 64-bit sequence counts, state transitions,
 byte filtering, reset and guard-page memory boundaries. They are explicitly
-registered and linked by the runner; the full suite currently contains 113 tests.
+registered and linked by the runner. The full suite contains 118 tests.
+
+The 181-byte sample from [issue #7](https://github.com/alexeydott/chsdet/issues/7)
+must yield `windows-1251` at every two-block split with the caller's exclusions.
+The Hebrew tests cover disabling each sibling independently, re-enabling it
+without losing evidence, and querying the winner immediately after more input.
 
 Run `tests/run-range-matrix.ps1` for the Delphi Win32/Win64 R/Q matrix. It also
 checks that the new fixtures were discovered. The runner fails when no tests
@@ -133,7 +138,7 @@ the representable count remains finite; this is not arbitrary-precision input
 accounting. Three additional regressions enforce bounded allocation while
 streaming 2 MiB, exact model-summary joins, and counts beyond `2^32`.
 
-Delphi 12 Win32 and Win64 validation passes all 113 tests in every R/Q combination,
+Delphi 12 Win32 and Win64 validation passes all 118 tests in every R/Q combination,
 with matching recognition snapshots across R/Q modes within each platform.
 
 ### MBCS Syntax and End-of-Input Audit
