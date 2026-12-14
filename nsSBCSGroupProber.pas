@@ -38,6 +38,7 @@ type
       procedure ClearAsciiPrefix;
 		public
       constructor Create; reintroduce;
+      function EnableCharset(Charset: eInternalCharsetID; NewValue: Boolean): Boolean; override;
       procedure Reset; override;
       function HandleData(aBuf: PAnsiChar;  aLen: integer): eProbingState; override;
 //      {$ifdef DEBUG_chardet}
@@ -101,6 +102,18 @@ begin
   (* will be detected as latin2 because of their similarity.*)
   // mProbers[10] = new nsSingleByteCharSetProber(&Latin2HungarianModel);
   // mProbers[11] = new nsSingleByteCharSetProber(&Win1250HungarianModel);
+end;
+
+function TnsSBCSGroupProber.EnableCharset(Charset: eInternalCharsetID; NewValue: Boolean): Boolean;
+begin
+  Result := inherited EnableCharset(Charset, NewValue);
+  if Charset in [WINDOWS_1255_CHARSET, ISO_8859_8_CHARSET] then
+  begin
+    // Both names share live statistics. Invalidate the selection only;
+    // resetting here would discard the evidence needed by the other name.
+    mBestGuess := -1;
+    Result := True;
+  end;
 end;
 
 procedure TnsSBCSGroupProber.Reset;
@@ -177,6 +190,8 @@ begin
   if aLen <= 0 then
     Exit;
 
+  // New evidence can change both the winning model and its Hebrew name.
+  mBestGuess := -1;
   Current := aBuf;
   Limit := aBuf + aLen;
   while Current < Limit do

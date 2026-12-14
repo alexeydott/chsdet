@@ -46,7 +46,7 @@ type
       function HandleData(aBuf: PAnsiChar;  aLen: integer): eProbingState; override;
       function GetDetectedCharset: eInternalCharsetID; override;
       function GetConfidence: float; override;
-      function EnableCharset(Charset: eInternalCharsetID; NewValue: Boolean): Boolean;
+      function EnableCharset(Charset: eInternalCharsetID; NewValue: Boolean): Boolean; virtual;
 		  {$ifdef DEBUG_chardet}
   		procedure DumpStatus(Dump: string); override;
 		  {$endif}

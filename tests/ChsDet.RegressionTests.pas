@@ -47,12 +47,49 @@ type
     [Test] procedure AnsiNfoRejectsUnsupportedAndIncompleteEscapes;
     [Test] procedure SgrLengthBoundaryCannotManufactureAFrame;
     [Test] procedure MalformedSgrBetweenCrLfDoesNotPoisonNextFrame;
+    [Test] procedure HebrewSelectionTracksPolicyWithoutLosingEvidence;
     [Test] procedure DisabledHebrewDoesNotHideShortCyrillic;
     [Test] procedure DisabledLogicalHebrewKeepsVisualHebrew;
     [Test] procedure DisabledVisualHebrewKeepsLogicalHebrew;
   end;
 
 implementation
+
+uses nsSBCSGroupProber;
+
+procedure TChsRegressionTests.HebrewSelectionTracksPolicyWithoutLosingEvidence;
+const
+  Files: array[0..1] of string = ('windows-1255.txt', 'iso-8859-8.txt');
+  IDs: array[0..1] of eInternalCharsetID = (WINDOWS_1255_CHARSET, ISO_8859_8_CHARSET);
+var
+  G: TnsSBCSGroupProber;
+  Data: TBytes;
+  I: Integer;
+  Handled: Boolean;
+begin
+  G := TnsSBCSGroupProber.Create;
+  try
+    for I := 0 to High(Files) do
+    begin
+      G.Reset;
+      Data := TFile.ReadAllBytes(TPath.Combine(TChsCorpus.DataDir, Files[I]));
+      G.HandleData(PAnsiChar(@Data[0]), Length(Data));
+      Assert.AreEqual<Integer>(Ord(IDs[I]), Ord(G.GetDetectedCharset), Files[I]);
+      Handled := G.EnableCharset(IDs[I], False);
+      Assert.IsTrue(G.GetDetectedCharset <> IDs[I], 'Cached disabled result: ' + Files[I]);
+      Assert.IsTrue(Handled, Files[I]);
+      Assert.IsTrue(G.EnableCharset(IDs[I], True));
+      Assert.AreEqual<Integer>(Ord(IDs[I]), Ord(G.GetDetectedCharset), 'Re-enable: ' + Files[I]);
+      Assert.IsTrue(G.EnableCharset(IDs[I], False));
+      G.Reset;
+      G.HandleData(PAnsiChar(@Data[0]), Length(Data));
+      Assert.IsTrue(G.GetDetectedCharset <> IDs[I], 'Reset: ' + Files[I]);
+      Assert.IsTrue(G.EnableCharset(IDs[I], True));
+    end;
+  finally
+    G.Free;
+  end;
+end;
 
 procedure TChsRegressionTests.DisabledHebrewDoesNotHideShortCyrillic;
 const
