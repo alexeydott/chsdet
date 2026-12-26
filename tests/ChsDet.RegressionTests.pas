@@ -52,6 +52,7 @@ type
     [Test] procedure DisabledHebrewDoesNotHideShortCyrillic;
     [Test] procedure DisabledLogicalHebrewKeepsVisualHebrew;
     [Test] procedure DisabledVisualHebrewKeepsLogicalHebrew;
+    [Test] procedure NilBufferIsIgnored;
   end;
 
 implementation
@@ -1263,6 +1264,38 @@ begin
   Actual := TChsEncodingDetector.Detect(Bytes);
   Assert.AreEqual<Integer>(1251, Actual.CodePage);
   Assert.AreEqual('windows-1251', Actual.Name);
+end;
+
+procedure TChsRegressionTests.NilBufferIsIgnored;
+const
+  Lengths: array[0..3] of Integer = (1, 4, 5, 10);
+var
+  Detector: TnsUniversalDetector;
+  Text: TBytes;
+  Len: Integer;
+begin
+  Text := TBytes.Create($CF, $F0, $E8, $E2, $E5, $F2); // CP1251 "Privet"
+  for Len in Lengths do
+  begin
+    Detector := TnsUniversalDetector.Create;
+    try
+      Assert.AreEqual<Integer>(NS_OK, Detector.HandleData(nil, Len));
+      Detector.DataEnd;
+      Assert.AreEqual<Integer>(-1, Detector.GetDetectedCharsetInfo.CodePage,
+        'A nil buffer is not data, length ' + IntToStr(Len));
+
+      // A nil call between two blocks must not disturb the stream.
+      Detector.Reset;
+      Detector.HandleData(PAnsiChar(@Text[0]), 2);
+      Detector.HandleData(nil, Len);
+      Detector.HandleData(PAnsiChar(@Text[2]), Length(Text) - 2);
+      Detector.DataEnd;
+      Assert.AreEqual<Integer>(1251, Detector.GetDetectedCharsetInfo.CodePage,
+        'Nil between blocks, length ' + IntToStr(Len));
+    finally
+      Detector.Free;
+    end;
+  end;
 end;
 
 initialization

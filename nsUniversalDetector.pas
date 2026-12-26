@@ -1111,7 +1111,7 @@ begin
       Result := NS_OK;
       exit;
     end;
-  if aLen <= 0 then
+  if (aBuf = nil) or (aLen <= 0) then
     Exit(NS_OK);
   if aLen > 0 then
 	  mGotData := TRUE;
